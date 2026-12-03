@@ -62,5 +62,42 @@ mvn spring-boot:run -pl rocketmq-consumer
 | `GET http://localhost:8081/msg/oneway?content=hello` | 单向发送 |
 | `GET http://localhost:8081/msg/delay?content=hello` | 延迟消息（10 秒后投递） |
 | `GET http://localhost:8081/msg/orderly?content=hello` | 顺序消息（5 条，同一 shardingKey） |
+| `GET http://localhost:8081/order/tx?scenario=success` | 事务消息：本地事务成功 → 消息提交 |
+| `GET http://localhost:8081/order/tx?scenario=fail` | 事务消息：本地事务失败 → 消息回滚 |
+| `GET http://localhost:8081/order/tx?scenario=unknown` | 事务消息：结果未知 → Broker 事务回查 |
 
 观察 consumer 服务控制台日志即可看到消费记录。
+
+## 电商事务消息案例说明
+
+**业务场景**：用户下单 → 订单服务在本地事务中创建订单 → 通过事务消息通知下游
+积分/优惠券服务发放权益，保证「订单创建成功」与「权益消息送达」最终一致。
+
+**两段式提交流程**：
+
+```
+Producer（订单服务）              Broker                 Consumer（权益服务）
+      |                           |                          |
+      |-- 1. 发送 Half 半消息 ---->|  （消息暂不可消费）       |
+      |<-- 2. 半消息 ACK ---------|                          |
+      |                           |                          |
+   3. 执行本地事务（创建订单）     |                          |
+      |                           |                          |
+      |-- 4. COMMIT / ROLLBACK -->|                          |
+      |                           |-- 5. COMMIT 后投递 ------>|
+      |                           |     （ROLLBACK 则丢弃）   |
+      |<-- 6. 若超时未收到结果，    |                          |
+      |    Broker 发起事务回查     |                          |
+```
+
+**代码位置**：
+
+| 类 | 作用 |
+| --- | --- |
+| `producer/service/OrderService` | 模拟订单本地事务（内存 Map 代替订单库） |
+| `producer/listener/OrderTxProducerListener` | `@RocketMQTransactionListener`，执行本地事务 + 事务回查 |
+| `producer/controller/OrderTxController` | `sendMessageInTransaction` 发送事务消息 |
+| `consumer/listener/OrderTxMessageListener` | 下游权益服务，消费已提交的事务消息 |
+
+`scenario=unknown` 时 producer 返回 `UNKNOWN`，约 1 分钟后观察日志可看到
+Broker 回调 `checkLocalTransaction` 进行回查。
