@@ -7,7 +7,7 @@ spring:
 
 rocketmq:
   # NameServer 地址，本地部署默认 9876
-  name-server: 127.0.0.1:9876
+  name-server: 47.114.122.160:9876
   producer:
     group: demo-producer-group
     # 发送消息超时时间（毫秒）

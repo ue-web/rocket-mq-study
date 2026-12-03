@@ -107,6 +107,8 @@
                         <source>${java.version}</source>
                         <target>${java.version}</target>
                         <encoding>UTF-8</encoding>
+                        <!-- 保留方法形参名：Spring MVC 未显式指定 name 的 @RequestParam 等注解需要 -->
+                        <parameters>true</parameters>
                         <annotationProcessorPaths>
                             <path>
                                 <groupId>org.projectlombok</groupId>
