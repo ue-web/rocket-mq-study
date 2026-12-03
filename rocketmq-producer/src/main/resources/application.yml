@@ -1,0 +1,24 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: rocketmq-producer
+
+rocketmq:
+  # NameServer 地址，本地部署默认 9876
+  name-server: 127.0.0.1:9876
+  producer:
+    group: demo-producer-group
+    # 发送消息超时时间（毫秒）
+    send-message-timeout: 3000
+    # 同步发送失败重试次数
+    retry-times-when-send-failed: 2
+    # 异步发送失败重试次数
+    retry-times-when-send-async-failed: 2
+    # 消息体超过 4KB 自动压缩
+    compress-message-body-threshold: 4096
+
+logging:
+  level:
+    com.zhoumz: info
